@@ -16,6 +16,15 @@ export default {
     const url = new URL(request.url);
     const secret = request.headers.get('x-ingest-secret') || url.searchParams.get('secret') || '';
     if (!process.env.INGEST_SECRET || !safeEqual(secret, process.env.INGEST_SECRET)) return json({ erreur: 'Non autorisé' }, 401);
+    const voir = url.searchParams.get('voir');
+    if (voir === 'vinted') {
+      const r = await fetch(SITES.vinted, { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'fr-FR,fr;q=0.9' } });
+      const t = await r.text();
+      const idx = [...t.matchAll(/"price"|"total_item_price"|item-box|\/items\/\d+/g)].slice(0, 3).map((m) => m.index);
+      const ex = idx.map((i) => t.slice(Math.max(0, i - 300), i + 900));
+      const scripts = [...t.matchAll(/<script[^>]*>/g)].slice(0, 15).map((m) => m[0]);
+      return json({ taille: t.length, idx, scripts, ex });
+    }
     const out = {};
     for (const [nom, u] of Object.entries(SITES)) {
       try {
