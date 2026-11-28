@@ -47,6 +47,7 @@ Dans **Settings → Environment Variables**, ajoute (voir `.env.example`) :
 | `DISCORD_BOT_TOKEN` | token du bot |
 | `DISCORD_CHANNEL_ID` | identifiant du salon d'alertes |
 | `DISCORD_GUILD_ID` | (optionnel) identifiant du serveur |
+| `DISCORD_WEBHOOK_URL` | (optionnel) webhook du salon d'alertes : à la place de `DISCORD_CHANNEL_ID`, il impose le salon. Discord : paramètres du salon → Intégrations → Webhooks → Nouveau webhook → copier l'URL. Traite-la comme un secret. |
 | `INGEST_SECRET` | une longue chaîne aléatoire que tu inventes |
 | `LBC_SEARCH_URLS` | tes recherches Leboncoin, une adresse par ligne, 6 maximum (voir ci-dessous) |
 | `BUDGET_MAX` | `100` (par défaut) |
