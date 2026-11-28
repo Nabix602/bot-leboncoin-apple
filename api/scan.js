@@ -1,0 +1,75 @@
+// Surveille tes recherches Leboncoin. À appeler toutes les 5 minutes par un déclencheur externe :
+//   https://TON-PROJET.vercel.app/api/scan?secret=TON_INGEST_SECRET
+//   &dry=1       → simulation : montre ce qui est lu et décidé, n'envoie rien
+//   &baseline=1  → à faire UNE fois : marque les annonces actuelles comme déjà vues (évite l'avalanche au départ)
+import { json } from '../lib/http.js';
+import { safeEqual } from '../lib/verify.js';
+import { BlocageError, recupererRecherche, urlsConfigurees } from '../lib/leboncoin.js';
+import { traiterItems } from '../lib/pipeline.js';
+import { isNew, marquerUneFois, redisConfigure } from '../lib/dedupe.js';
+import { appliquerConfig } from '../lib/config.js';
+import { postToDiscord } from '../lib/discord.js';
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+    const secret = request.headers.get('x-ingest-secret') || url.searchParams.get('secret') || '';
+    const attendu = process.env.INGEST_SECRET || '';
+    if (!attendu || !safeEqual(secret, attendu)) return json({ erreur: 'Non autorisé' }, 401);
+
+    await appliquerConfig(); // salon, budget, objectif et recherches réglés avec /config
+
+    const simulation = url.searchParams.get('dry') === '1';
+    const baseline = url.searchParams.get('baseline') === '1';
+
+    const recherches = urlsConfigurees();
+    if (!recherches.length) {
+      return json({ erreur: 'Aucune recherche valide : renseigne LBC_SEARCH_URLS (une URL leboncoin.fr par ligne)' }, 400);
+    }
+    if (!simulation && !redisConfigure()) {
+      return json({ erreur: 'Redis requis (UPSTASH_REDIS_REST_URL / _TOKEN) pour ne pas renvoyer les mêmes annonces à chaque passage' }, 400);
+    }
+
+    const rapport = [];
+    const parId = new Map();
+    for (const [i, u] of recherches.entries()) {
+      if (i > 0) await pause(800); // on reste discret
+      try {
+        const items = await recupererRecherche(u);
+        items.forEach((it) => parId.set(it.id, it));
+        rapport.push({ recherche: i + 1, annonces: items.length });
+      } catch (e) {
+        rapport.push({ recherche: i + 1, erreur: e.message, bloque: e instanceof BlocageError });
+      }
+    }
+    const items = [...parId.values()];
+
+    // Tout est bloqué : on prévient dans Discord (une fois par heure) et on s'arrête là.
+    if (!simulation && rapport.every((r) => r.bloque)) {
+      if (await marquerUneFois('lbc:alerte-blocage', 3600)) {
+        await postToDiscord({
+          content:
+            '⚠️ **Leboncoin bloque les requêtes du bot** : aucune recherche n’a pu être lue. ' +
+            'Le bot ne contourne pas la protection ; il réessaiera au prochain passage.',
+        }).catch(() => {});
+      }
+    }
+
+    if (baseline) {
+      let marquees = 0;
+      for (const it of items) if (await isNew(it.id)) marquees++;
+      return json({ baseline: true, recherches: rapport, vues: items.length, marquees });
+    }
+
+    const resultats = await traiterItems(items, { simulation, marche: true });
+    return json({
+      simulation,
+      recherches: rapport,
+      vues: items.length,
+      envoyees: resultats.filter((r) => r.envoye).length,
+      resultats: simulation ? resultats : resultats.filter((r) => r.decision !== 'ignore'),
+    });
+  },
+};
