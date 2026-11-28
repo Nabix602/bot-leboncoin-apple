@@ -6,7 +6,9 @@ import { json } from '../lib/http.js';
 import { safeEqual } from '../lib/verify.js';
 import { BlocageError, recupererRecherche, urlsConfigurees } from '../lib/leboncoin.js';
 import { traiterItems } from '../lib/pipeline.js';
-import { isNew, marquerUneFois, redisConfigure } from '../lib/dedupe.js';
+import { budgetMax, budgetOrdi } from '../lib/pipeline.js';
+import { isNew, marquerUneFois, redisConfigure, redisGet } from '../lib/dedupe.js';
+import { enrichirVinted, estVinted, recupererVinted } from '../lib/vinted.js';
 import { appliquerConfig } from '../lib/config.js';
 import { postToDiscord } from '../lib/discord.js';
 
@@ -37,14 +39,25 @@ export default {
     for (const [i, u] of recherches.entries()) {
       if (i > 0) await pause(800); // on reste discret
       try {
-        const items = await recupererRecherche(u);
+        const items = await (estVinted(u) ? recupererVinted(u) : recupererRecherche(u));
         items.forEach((it) => parId.set(it.id, it));
         rapport.push({ recherche: i + 1, annonces: items.length });
       } catch (e) {
         rapport.push({ recherche: i + 1, erreur: e.message, bloque: e instanceof BlocageError });
       }
     }
-    const items = [...parId.values()];
+    let items = [...parId.values()];
+
+    // Vinted : la page de recherche ne donne que le titre ; on lit la description des annonces nouvelles et dans le budget.
+    const plafond = Math.max(budgetMax(), budgetOrdi());
+    const aLire = [];
+    for (const it of items) {
+      if (!it.vinted || (it.price != null && it.price > plafond) || aLire.length >= 12) continue;
+      if (!simulation && !baseline && (await redisGet(`lbc:${it.id}`))) continue; // déjà vue
+      aLire.push(it.id);
+    }
+    const lues = new Map((await Promise.all(items.filter((i) => aLire.includes(i.id)).map(enrichirVinted))).map((i) => [i.id, i]));
+    items = items.map((i) => lues.get(i.id) || i);
 
     // Tout est bloqué : on prévient dans Discord (une fois par heure) et on s'arrête là.
     if (!simulation && rapport.every((r) => r.bloque)) {
