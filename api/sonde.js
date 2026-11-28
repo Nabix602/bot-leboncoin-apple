@@ -1,0 +1,31 @@
+// Teste quels sites répondent depuis Vercel (statut HTTP uniquement). Protégé par le secret.
+import { json } from '../lib/http.js';
+import { safeEqual } from '../lib/verify.js';
+
+const SITES = {
+  ebay: 'https://www.ebay.fr/sch/i.html?_nkw=iphone+12&_sop=10&_udhi=100',
+  vinted: 'https://www.vinted.fr/catalog?search_text=iphone%2012&order=newest_first',
+  rakuten: 'https://fr.shopping.rakuten.com/search/iphone+12',
+  backmarket: 'https://www.backmarket.fr/fr-fr/search?q=iphone%2012',
+  ouestfrance: 'https://www.ouestfrance-annonces.com/',
+  leboncoin: 'https://www.leboncoin.fr/recherche?text=iphone',
+};
+
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+    const secret = request.headers.get('x-ingest-secret') || url.searchParams.get('secret') || '';
+    if (!process.env.INGEST_SECRET || !safeEqual(secret, process.env.INGEST_SECRET)) return json({ erreur: 'Non autorisé' }, 401);
+    const out = {};
+    for (const [nom, u] of Object.entries(SITES)) {
+      try {
+        const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'fr-FR,fr;q=0.9' }, signal: AbortSignal.timeout(8000) });
+        const t = await r.text();
+        out[nom] = { statut: r.status, taille: t.length, annonces: /s-item|"item"|__NEXT_DATA__|product-card/i.test(t) };
+      } catch (e) {
+        out[nom] = { erreur: e.message };
+      }
+    }
+    return json(out);
+  },
+};
