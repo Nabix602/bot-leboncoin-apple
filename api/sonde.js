@@ -17,6 +17,12 @@ export default {
     const secret = request.headers.get('x-ingest-secret') || url.searchParams.get('secret') || '';
     if (!process.env.INGEST_SECRET || !safeEqual(secret, process.env.INGEST_SECRET)) return json({ erreur: 'Non autorisé' }, 401);
     const voir = url.searchParams.get('voir');
+    if (voir === 'item') {
+      const r = await fetch(url.searchParams.get('u'), { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'fr-FR,fr;q=0.9' } });
+      const t = await r.text();
+      const ex = [...t.matchAll(/city|country_code|"country"|location|Localisation|postal|latitude/gi)].slice(0, 12).map((m) => t.slice(Math.max(0, m.index - 80), m.index + 160).replace(/\s+/g, ' '));
+      return json({ statut: r.status, taille: t.length, ex });
+    }
     if (voir === 'vinted') {
       const r = await fetch(SITES.vinted, { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'fr-FR,fr;q=0.9' } });
       const t = await r.text();
