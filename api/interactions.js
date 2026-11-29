@@ -16,6 +16,7 @@ import {
 } from '../lib/analyse.js';
 import { estimerPC } from '../lib/pc.js';
 import { appliquerConfig } from '../lib/config.js';
+import { commandeStock } from '../lib/commande-stock.js';
 import { commandeConfig } from '../lib/commande-config.js';
 import { buildMargeEmbed } from '../lib/discord.js';
 
@@ -151,6 +152,11 @@ export default {
           return json(commandePrix(it));
         case 'aide':
           return json(commandeAide());
+        case 'achat':
+        case 'vente':
+        case 'stock':
+        case 'supprimer':
+          return json(await commandeStock(it));
       }
     }
     return json(erreur('Commande non gérée.'));
