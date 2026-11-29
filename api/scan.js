@@ -24,6 +24,22 @@ export default {
 
     await appliquerConfig(); // salon, budget, objectif et recherches réglés avec /config
 
+    // &test=salons : un message de test dans chaque salon (iPhone, iPad, Watch, Ordi, meilleures affaires)
+    if (url.searchParams.get('test') === 'salons') {
+      const noms = { IPHONE: 'iPhone', IPAD: 'iPad', WATCH: 'Apple Watch', ORDI: 'Ordi' };
+      const res = {};
+      for (const [k, nom] of Object.entries(noms)) {
+        const hook = reglage(`DISCORD_WEBHOOK_VINTED_${k}`);
+        if (!hook) { res[nom] = 'webhook manquant'; continue; }
+        try { await postToDiscord({ content: `✅ Test : salon **${nom}** bien relié.` }, { webhook: hook }); res[nom] = 'ok'; }
+        catch (e) { res[nom] = 'échec : ' + String(e.message || e).slice(0, 80); }
+      }
+      const top = reglage('DISCORD_WEBHOOK_TOP');
+      if (!top) res['Meilleures affaires'] = 'webhook manquant';
+      else { try { await postToDiscord({ content: '✅ Test : salon **Meilleures affaires** bien relié.' }, { webhook: top }); res['Meilleures affaires'] = 'ok'; } catch (e) { res['Meilleures affaires'] = 'échec : ' + String(e.message || e).slice(0, 80); } }
+      return json(res);
+    }
+
     // &test=1 : envoie un message de test (avec notification) dans le salon d'alertes
     if (url.searchParams.get('test') === '1') {
       try {
