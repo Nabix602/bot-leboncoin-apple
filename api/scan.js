@@ -10,6 +10,7 @@ import { budgetMax, budgetOrdi } from '../lib/pipeline.js';
 import { isNew, marquerUneFois, redisConfigure, redisGet } from '../lib/dedupe.js';
 import { enrichirVinted, estVinted, recupererVinted } from '../lib/vinted.js';
 import { reglage } from '../lib/reglages.js';
+import { envoyerTelegram, trouverChatId } from '../lib/telegram.js';
 import { appliquerConfig } from '../lib/config.js';
 import { postToDiscord } from '../lib/discord.js';
 
@@ -23,6 +24,17 @@ export default {
     if (!attendu || !safeEqual(secret, attendu)) return json({ erreur: 'Non autorisé' }, 401);
 
     await appliquerConfig(); // salon, budget, objectif et recherches réglés avec /config
+
+    // &telegram=id : trouve ton identifiant de chat Telegram (écris d'abord /start à ton bot) ; &telegram=test : message de test
+    const tg = url.searchParams.get('telegram');
+    if (tg) {
+      try {
+        if (tg === 'id') return json({ chat: await trouverChatId() || 'aucun message reçu : écris /start à ton bot Telegram puis recharge' });
+        return json({ envoye: await envoyerTelegram({ texte: '✅ <b>Test Telegram</b> : le bot t’enverra ici les meilleures affaires.' }) });
+      } catch (e) {
+        return json({ erreur: String(e.message || e) }, 500);
+      }
+    }
 
     // &test=salons : un message de test dans chaque salon (iPhone, iPad, Watch, Ordi, meilleures affaires)
     if (url.searchParams.get('test') === 'salons') {
