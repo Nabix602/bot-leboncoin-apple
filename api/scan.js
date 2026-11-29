@@ -9,6 +9,7 @@ import { traiterItems } from '../lib/pipeline.js';
 import { budgetMax, budgetOrdi } from '../lib/pipeline.js';
 import { isNew, marquerUneFois, redisConfigure, redisGet } from '../lib/dedupe.js';
 import { enrichirVinted, estVinted, recupererVinted } from '../lib/vinted.js';
+import { reglage } from '../lib/reglages.js';
 import { appliquerConfig } from '../lib/config.js';
 import { postToDiscord } from '../lib/discord.js';
 
@@ -22,6 +23,16 @@ export default {
     if (!attendu || !safeEqual(secret, attendu)) return json({ erreur: 'Non autorisé' }, 401);
 
     await appliquerConfig(); // salon, budget, objectif et recherches réglés avec /config
+
+    // &test=1 : envoie un message de test (avec notification) dans le salon d'alertes
+    if (url.searchParams.get('test') === '1') {
+      try {
+        await postToDiscord({ content: '🔔 **Test de notification** : si tu vois ce message avec une alerte, le bot te prévient bien.', ping: true });
+        return json({ test: 'envoyé', ping: process.env.DISCORD_PING || reglage('DISCORD_PING') || 'non réglé' });
+      } catch (e) {
+        return json({ test: 'échec', erreur: String(e.message || e) }, 500);
+      }
+    }
 
     const simulation = url.searchParams.get('dry') === '1';
     const baseline = url.searchParams.get('baseline') === '1';
