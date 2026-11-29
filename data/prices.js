@@ -73,6 +73,10 @@ export default {
   modeles: {
     // ----------------------------- iPhone -----------------------------
     //                         revente  écran  dos  batterie
+    'iphone x':                iphone(100, 40, 22, 16, ['iphone 10']),
+    'iphone xr':               iphone(110, 30, 22, 16),
+    'iphone xs':               iphone(120, 45, 24, 16),
+    'iphone xs max':           iphone(140, 55, 26, 16),
     'iphone 11':               iphone(150, 40, 25, 18),
     'iphone 11 pro':           iphone(200, 70, 30, 20),
     'iphone 11 pro max':       iphone(230, 80, 30, 20),
