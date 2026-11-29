@@ -370,7 +370,7 @@ await test('passage réel : alerte Discord avec galerie de 4 photos, puis plus d
   assert.ok(msg.embeds[0].image.url.endsWith('-1.jpg'));
   assert.ok(msg.embeds.slice(1).every((e) => e.url === msg.embeds[0].url && e.image));
   assert.ok(JSON.stringify(msg.embeds[0].fields).includes('marché, 8 annonces'));
-  assert.ok(msg.embeds[0].description.includes('Votre iPhone 13'));
+  assert.ok(JSON.stringify(msg.embeds[0].fields).includes('Votre iPhone 13'));
   const { data: second } = await lancerScan();
   assert.equal(second.envoyees, 0);
   assert.ok(second.resultats.some((r) => r.decision === 'deja_vu'));
