@@ -3,11 +3,13 @@ import { json } from '../lib/http.js';
 import { safeEqual } from '../lib/verify.js';
 
 const SITES = {
-  ebay: 'https://www.ebay.fr/sch/i.html?_nkw=iphone+12&_sop=10&_udhi=100',
-  vinted: 'https://www.vinted.fr/catalog?search_text=iphone%2012&order=newest_first',
+  paruvendu: 'https://www.paruvendu.fr/communautaire/annonces/?q=iphone',
+  vivastreet: 'https://www.vivastreet.com/annonces/fr/?q=iphone',
+  troc: 'https://www.troc.com/fr/search?q=iphone',
+  cashconverters: 'https://www.cashconverters.fr/recherche?q=iphone',
   rakuten: 'https://fr.shopping.rakuten.com/search/iphone+12',
-  backmarket: 'https://www.backmarket.fr/fr-fr/search?q=iphone%2012',
-  ouestfrance: 'https://www.ouestfrance-annonces.com/',
+  facebook: 'https://www.facebook.com/marketplace/paris/search?query=iphone',
+  wallapop: 'https://fr.wallapop.com/app/search?keywords=iphone',
   leboncoin: 'https://www.leboncoin.fr/recherche?text=iphone',
 };
 
@@ -36,7 +38,7 @@ export default {
       try {
         const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0', 'accept-language': 'fr-FR,fr;q=0.9' }, signal: AbortSignal.timeout(8000) });
         const t = await r.text();
-        out[nom] = { statut: r.status, taille: t.length, annonces: /s-item|"item"|__NEXT_DATA__|product-card/i.test(t) };
+        out[nom] = { statut: r.status, taille: t.length, annonces: /€|eur/i.test(t) && /iphone/i.test(t), prix: (t.match(/\d+\s?€/g) || []).length };
       } catch (e) {
         out[nom] = { erreur: e.message };
       }
